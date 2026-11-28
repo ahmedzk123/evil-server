@@ -2,27 +2,11 @@ import socket
 from dotenv import load_dotenv
 import os
 
-
-
-def get_content_length(current_bytes):
-
-    content_length = 0
-    request_header_minus_route = current_bytes.split(b"\r\n")[1:]
-    for header in request_header_minus_route:
-        name, _, value = header.partition(b":")
-        if name.lower() == b"content-length":
-            content_length = int(value)
-
-    return content_length
-
-def get_request_line(header_bytes):
-    request_line = header_bytes.split(b"\r\n")[0].decode()
-    method, path, version = request_line.split()
-    return method, path
+import parser
 
 
 load_dotenv() 
-ADDR = (os.environ["ADDRESS"], int(os.environ["PORT"]))
+ADDRESS = (os.environ["ADDRESS"], int(os.environ["PORT"]))
 
 
 # create listening socket with stream connection over IPV4 === TCP
@@ -36,7 +20,7 @@ server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 #   (socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  send small pieces immediately
 #   (socket.IPPROTO_IP,  socket.IP_TTL, 64)      max network hops a packet may take
 
-server.bind(ADDR)
+server.bind(ADDRESS)
 
 # how many connections can be queued before the server starts refusing new connections
 server.listen(5)
@@ -50,42 +34,47 @@ while True:
     print(f"Connection from {client_address} has been established!")
 
     with client_socket:
-        full_data = b""
+        client_socket.settimeout(10)
 
-        while b"\r\n\r\n" not in full_data:
-            chunk = client_socket.recv(1024)
-            if not chunk:
-                break
-            full_data += chunk
+        try: 
+            full_data = parser.read_headers(client_socket, client_address)
 
-        if b"\r\n\r\n" not in full_data:
-            print("No end-of-headers marker, skipping")
-            continue
+            if not full_data:
+                print("Client closed without sending anything")
+                continue
 
-        header_bytes, body_bytes = full_data.split(b"\r\n\r\n", 1)
+            elif b"\r\n\r\n" not in full_data:
+                print("Client closed partway through the headers")
+                continue
 
-        #find content-length header to find body size
-        method, path = get_request_line(header_bytes)
-        content_length = get_content_length(header_bytes)
-    
-        while len(body_bytes) < content_length:
-            chunk = client_socket.recv(1024)
-            if not chunk:
-                break
+            header_bytes, body_bytes = full_data.split(b"\r\n\r\n", 1)
 
-            body_bytes += chunk
+            method, path = parser.get_request_line(header_bytes)
+            content_length = parser.get_content_length(header_bytes)
+        
+            final_body = parser.get_body(client_socket, body_bytes, content_length)
 
-        print(f"Header: {header_bytes}")
-        print(f"Method: {method} Path: {path}")
-        print(f"Body: {body_bytes}")
+            if len(final_body) < content_length:
+                print("Client closed partway through the body")
+                continue
 
-        client_socket.sendall(
-            b"HTTP/1.1 200 OK\r\n"
-            b"Content-Length: 2\r\n"
-            b"Connection: close\r\n"
-            b"\r\n"
-            b"hi"
-        )
+            print(f"Header: {header_bytes}")
+            print(f"Method: {method} Path: {path}")
+            print(f"Body: {final_body}")
+
+            client_socket.sendall(
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Length: 2\r\n"
+                b"Connection: close\r\n"
+                b"\r\n"
+                b"hi"
+            )
+        except TimeoutError:
+              print("Client stalled")
+        except ValueError as e:
+            print(f"Bad request: {e}")
+        except ConnectionError as e:
+            print(f"Connection lost: {e}")
 
 
         
