@@ -9,41 +9,41 @@ class ClientConnection:
         self.output_buffer_size = output_buffer_size
 
     # socket options + configuration
-    def set_input_buffer_size(self):
+    def set_input_buffer_size(self) -> None:
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, self.input_buffer_size)
 
-    def get_input_buffer_size(self):
+    def get_input_buffer_size(self) -> int:
         return self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
     
-    def set_output_buffer_size(self):
+    def set_output_buffer_size(self) -> None:
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.output_buffer_size)
     
-    def get_output_buffer_size(self):
+    def get_output_buffer_size(self) -> int:
         return self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF)
 
-    def get_keepalive(self):
+    def get_keepalive(self) -> int:
         return self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE)
 
-    def get_reuse_address(self):
+    def get_reuse_address(self) -> int:
         return self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
 
     # socket actions
 
-    def receive(self): #remove from input buffer
+    def receive(self) -> bytes: #remove from input buffer
         return self.socket.recv(self.input_buffer_size)
 
-    def input_buffer_peek(self): # look into input buffer contents without removing it
+    def input_buffer_peek(self) -> tuple[bytes, int]: # look into input buffer contents without removing it
         contents = self.socket.recv(self.input_buffer_size, socket.MSG_PEEK)
         size = len(contents)
         return contents, size
 
-    def send(self, data): # send data into output buffer
+    def send(self, data: bytes) -> None:  # send data into output buffer
         self.socket.sendall(data)
 
-    def close(self):
+    def close(self) -> None:
         self.socket.close()
 
-    def info(self):
+    def info(self) -> None:
         family = self.socket.family #type of addresses (ex: ipv4, ipv6)
         type = self.socket.type #how the socket communicates (ex: TCP, UDP)
         
