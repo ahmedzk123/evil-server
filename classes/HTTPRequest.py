@@ -1,5 +1,7 @@
 
 import ClientConnection as client_connection
+import json
+from urllib.parse import parse_qs
 
 class HttpRequest: 
     def __init__(self, client_connection, header_size_cap=8192, content_length_cap=1_000_000):
@@ -39,15 +41,6 @@ class HttpRequest:
 
         self.parse_body(body_bytes)
 
-        
-        
-        
-
-
-        
-            
-        
-        
 
 
     def parse_headers(self, header_bytes) -> None:
@@ -83,5 +76,19 @@ class HttpRequest:
 
         except ValueError as ve:
             raise ValueError(f"Failed to parse HTTP request: {ve}")
+
+    def convert_body(self):
+        content_type = self.headers.get("content-type", "")
+        media_type = content_type.partition(";")[0].strip().lower()
+
+        match media_type:
+            case "application/json":
+                return json.loads(self.body)
+            case "application/x-www-form-urlencoded":
+                return parse_qs(self.body.decode())
+            case t if t.startswith("text/"):
+                return self.body.decode()
+            case _:  # return byte form
+                return self.body
 
 
