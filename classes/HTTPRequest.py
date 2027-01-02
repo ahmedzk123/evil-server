@@ -34,6 +34,13 @@ class HttpRequest:
         
         header_bytes, body_bytes =  full_req_bytes.split(b"\r\n\r\n", 1)
         self.parse_headers(header_bytes)
+
+        if self.method in ["GET", "DELETE"]: #methids that dont contain a body
+            if body_bytes:
+                raise ValueError(f"Unexpected body for {self.method} request")
+            self.body = b""
+            return
+
         if self.content_length < 0:
             raise ValueError("Invalid Content-Length")
         if self.content_length > self.content_length_cap:

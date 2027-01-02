@@ -1,15 +1,26 @@
-
-
 class Route:
     def __init__(self, method, path, function):
         self.method = method
         self.path = path
         self.function = function
 
-    def call(self, params):
-        return self.function(params)
-    # request -> Routes -> run validation of request and middleware -> Route does actual thing
+    def call(self, request):
+        if request.method != self.method:
+            raise ValueError(f"Method Mismatch: {request.method} != {self.method}")
+        elif request.path != self.path:
+            raise ValueError(f"Path Mismatch: {request.path} != {self.path}")
 
+        # is post, get, put, delete, patch, options, head, trace, connect all just sort of 
+        # promises that callers have to handle while routes are just  function callers (they dont actually enforec e aget, put delte method type)
+        # tldr, yes
+        try:
+            return self.function(request)
+        except Exception as e:
+            raise ValueError(f"Error in Route Function: {e}")
+    # request -> Routes -> run validation of request and middleware -> Route does actual thing
+    # note: funtion must handle the full request object 
+    # decoding bytes and handling headers
+    
 class Routes:
     def __init__(self, middleware=None):
         self.routes = {}
